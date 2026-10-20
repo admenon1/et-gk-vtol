@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "et-gk"
+version = "0.1.0"
+description = "Crazyflow-based quadrotor and VTOL dynamics for aerial control projects."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+authors = [{ name = "Taekyung Kim" }]
+dependencies = [
+    "numpy>=2.0",
+    "scipy>=1.17",
+    "jax==0.11.1",
+    "mujoco==3.12.0",
+    "mujoco-mjx==3.12.0",
+    "gymnasium[mujoco]>=1.2",
+    "flax>=0.12.8",
+    "casadi",
+    "array-api-compat",
+    "array-api-extra",
+    "imageio",
+    "imageio-ffmpeg==0.6.0",
+]
+
+[project.optional-dependencies]
+examples = ["matplotlib>=3.9"]
+gpu = ["jax[cuda12]==0.11.1"]
+
+[project.urls]
+Repository = "https://github.com/tkkim-robot/et-gk"
+
+[dependency-groups]
+dev = ["pytest>=8.4", "ruff"]
+
+[tool.setuptools.packages.find]
+include = ["crazyflow*"]
+
+[tool.setuptools.package-data]
+crazyflow = ["scene.xml"]
+"crazyflow.drones" = ["*.xml", "params.toml", "assets/*/*.stl", "assets/*/ATTRIBUTION.md"]
+"crazyflow.dynamics" = ["*/params.toml"]
+"crazyflow.control" = ["*/params.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
