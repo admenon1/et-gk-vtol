@@ -2,7 +2,7 @@
 
 A Crazyflow-based starting point for aerial vehicle control projects. The repository
 contains quadrotor and Babyshark lift-plus-cruise VTOL dynamics, a batched JAX
-simulator, and basic waypoint examples. The examples use nominal tracking
+simulator, and basic flight examples. The examples use nominal tracking
 controllers that can be replaced with a student's own controller.
 
 ## Install
@@ -39,10 +39,32 @@ uv run python -m examples.quadrotor_waypoints --plot
 uv run python -m examples.vtol_waypoints --plot
 ```
 
-Each example follows a short sequence of position targets and prints the final
-tracking error. CSV trajectories and PNG plots are saved under `runs/`.
-Use `--help` to see the duration and output options. The VTOL example uses
-lift-rotor flight for point navigation; it does not demonstrate a cruise transition.
+The quadrotor follows nearby position targets. The default VTOL run starts in
+hover at 30 m, transitions to wingborne forward flight at 21 m/s, then slows down
+and hovers at its destination. It runs for 64 simulated seconds:
+
+| Time (s) | Flight phase |
+| --- | --- |
+| 0–4 | Hover on lift motors |
+| 4–16 | Accelerate and transfer lift to the wing |
+| 16–28 | Cruise with pusher propulsion and control surfaces |
+| 28–48 | Decelerate and return to lift-rotor flight |
+| 48–64 | Settle into hover at `(588, 0, 30)` m |
+
+The VTOL run saves `runs/vtol_transition.csv` and, with `--plot`, a PNG showing
+position, speed, altitude, and actual lift/pusher motor states. The CSV includes
+the full 21-state vehicle state, eight controller commands, reference motion,
+and phase IDs `0` through `4` in the table's order. No display is needed.
+
+The original low-speed VTOL waypoint example remains available:
+
+```bash
+uv run python -m examples.vtol_waypoints --maneuver waypoints --plot
+```
+
+Use `--variant propwash` or `--variant coupled` to try the other aerodynamic
+models. `--duration` changes the simulation end time without rescaling the flight
+schedule; omit it to complete the full maneuver. Use `--help` for output options.
 
 ## Dynamics models
 
@@ -86,6 +108,14 @@ The eight commands are `[lift1, lift2, lift3, lift4, pusher, elevator, aileron,
 rudder]`. Motor commands lie in `[0, 1]` and represent fractions of maximum
 squared propeller speed. Surface commands lie in `[-1, 1]` and represent fractions
 of physical travel. First-order actuator lags are included in the state.
+
+The [nominal VTOL controller](crazyflow/control/vtol.py) uses **cascaded geometric
+PD feedback with aerodynamic feedforward**. Position/velocity errors set desired
+acceleration and attitude; attitude/rate errors set desired moments. A forward-speed
+schedule blends hover and cruise attitudes, with lift motors, pusher, and control
+surfaces sharing the required forces and moments. Commands respect actuator
+bounds. There is no integral term or MPC optimization. The smooth flight schedule
+is in [`crazyflow/control/vtol_flight.py`](crazyflow/control/vtol_flight.py).
 
 [`crazyflow/dynamics/vtol/model.py`](crazyflow/dynamics/vtol/model.py) provides
 `make_model`, `initial_state`, `derivative`, and an RK4 `step`. The default
@@ -134,7 +164,7 @@ For the VTOL, create `Sim(drone="babyshark", dynamics=Dynamics.vtol,
 control=Control.actuator, enable_mjx=False)`. Read its 21-value state using
 `crazyflow.dynamics.vtol.sim.state_vector(sim.data)`, compute an eight-value
 command, and call `sim.actuator_control(command)` with shape `(1, 1, 8)`.
-The VTOL waypoint example shows this loop with a nominal position controller.
+The VTOL example shows this loop with the nominal controller and a flight reference.
 For standalone differentiable rollouts, use `vtol.derivative` or `vtol.step`
 directly and batch them with `jax.vmap`.
 
@@ -150,10 +180,10 @@ is separate from the standalone vehicle ODEs.
 crazyflow/
   dynamics/       Vehicle equations and parameters
   drones/         Physical parameters, MuJoCo models, and meshes
-  control/        Nominal Mellinger and VTOL position controllers
+  control/        Nominal Mellinger and VTOL controllers and flight references
   sim/            Batched simulation, integration, and rendering
   envs/           Basic Gymnasium flight environments
-examples/         Quadrotor and VTOL waypoint flights
+examples/         Quadrotor waypoint and VTOL hover/cruise/hover flights
 tests/            Dynamics and simulation checks
 ```
 
@@ -162,6 +192,14 @@ Run the checks with:
 ```bash
 uv run pytest
 uv run ruff check .
+```
+
+The default test suite includes the full hover → cruise → hover cycle for all
+three VTOL variants, checking altitude, wing-supported cruise, bounded commands,
+and final stationary hover. To run only those flight checks:
+
+```bash
+uv run pytest tests/test_vtol_flight.py -q
 ```
 
 ## Acknowledgments
