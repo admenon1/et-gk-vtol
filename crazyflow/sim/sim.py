@@ -185,7 +185,7 @@ class Sim:
         self.n_drones = n_drones
         self.freq = freq
         self.vtol_model = vtol_model
-        self.max_visual_geom = 1000
+        self.max_visual_geom = 5000
 
         # Initialize MuJoCo world and data
         self.fused_mjx_model = fused_mjx_model

@@ -167,3 +167,40 @@ def _rotation_matrix_from_points(p1: NDArray, p2: NDArray) -> R:
     x_axis /= np.linalg.norm(x_axis, axis=-1, keepdims=True)
     y_axis = np.cross(z_axis, x_axis)
     return R.from_matrix(np.stack((x_axis, y_axis, z_axis), axis=-1))
+
+def draw_arrow(
+    sim: Sim,
+    start: NDArray,
+    vector: NDArray,
+    *,
+    width: float = 0.05,
+    rgba: NDArray | None = None,
+):
+    """Draw an arrow from ``start`` in the direction of ``vector``."""
+    if sim.viewer is None:
+        return
+
+    start = np.asarray(start, dtype=float)
+    vector = np.asarray(vector, dtype=float)
+    length = np.linalg.norm(vector)
+
+    if length < 1e-6:
+        return
+
+    end = start + vector
+    mat = (
+        _rotation_matrix_from_points(start[None, :], end[None, :])
+        .as_matrix()
+        .reshape(9)
+    )
+
+    if rgba is None:
+        rgba = np.array([0.15, 0.75, 1.0, 0.7])
+
+    sim.viewer.viewer.add_marker(
+        type=mujoco.mjtGeom.mjGEOM_ARROW,
+        pos=start,
+        size=np.array([width, width, length]),
+        mat=mat,
+        rgba=rgba,
+    )

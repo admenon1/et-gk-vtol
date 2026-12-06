@@ -2,9 +2,12 @@
   <compiler meshdir="assets" angle="radian" autolimits="true" />
   <asset>
     <mesh name="babyshark_airframe" file="babyshark/babyshark.stl" />
-    <material name="airframe" rgba=".83 .88 .93 1" />
+    <material name="airframe" rgba=".92 .94 .96 1" />
     <material name="carbon" rgba=".07 .09 .12 1" />
-    <material name="control_surface" rgba=".12 .28 .42 1" />
+    <material name="pusher_prop" rgba=".38 .20 .08 1" />
+    <!-- <material name="carbon" rgba="1 0 0 1" />
+    <material name="pusher_prop" rgba="1 0 0 1" /> -->
+    <material name="control_surface" rgba=".86 .89 .92 1" />
     <material name="motor_hub" rgba=".42 .47 .53 1" />
   </asset>
   <default>
@@ -58,7 +61,7 @@
       <body name="prop4" pos="-0.47 0 -0.036">
         <joint name="rotor4" type="hinge" axis="1 0 0" limited="false" damping="0" />
         <inertial pos="0 0 0" mass=".003" diaginertia="1e-5 1e-5 1e-5" />
-        <geom type="ellipsoid" size=".004 .1905 .015" material="carbon" class="visual" />
+        <geom type="ellipsoid" size=".004 .1905 .015" material="pusher_prop" class="visual" />
         <geom type="cylinder" size=".022 .012" material="motor_hub" class="visual" quat=".7071068 0 .7071068 0" />
       </body>
       <site name="motor4" pos="-0.47 0 -0.036" size=".009" rgba="0 0 0 0" />
