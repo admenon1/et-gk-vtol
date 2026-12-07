@@ -1,24 +1,34 @@
 # ET-GK
 
-A Crazyflow-based starting point for aerial vehicle control projects. The repository
-contains quadrotor and Babyshark lift-plus-cruise VTOL dynamics, a batched JAX
-simulator, and basic flight examples. The examples use nominal tracking
-controllers that can be replaced with a student's own controller.
+Reference implementation for **Computationally Efficient and Safe Urban VTOL
+Aircraft Flight Under Wind Disturbances via Event-Triggered gatekeeper**. The
+repository combines a Crazyflow-based, 21-state Babyshark lift-plus-cruise VTOL
+model with time-triggered (TT-GK) and event-triggered (ET-GK) safety filters,
+asynchronous replanning, bounded wind disturbances, urban obstacle fields, and a
+reduced-order backup NMPC. A nominal controller and Crazyflie quadrotor models
+are included for comparison and general aerial-control experiments.
+
+The [paper website](docs/index.html) contains the method overview, fixed-scenario
+MuJoCo recordings, plots, and reported randomized-trial results. Its static
+source and media are committed under [`docs/`](docs/).
+
+![ET-GK urban VTOL overview](docs/assets/et-gk-overview.svg)
 
 ## Install
 
 Use Python 3.12 or newer and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-git clone https://github.com/tkkim-robot/et-gk.git
-cd et-gk
+git clone https://github.com/admenon1/et-gk-vtol.git
+cd et-gk-vtol
 uv sync --python 3.12 --locked --extra examples
 ```
 
-This creates `.venv`, installs the local `crazyflow` package in editable mode, and
-installs the plotting and development tools. `uv.lock` records the dependencies.
-The examples run on CPU without a display or GPU and include JAX compilation
-on startup.
+This creates `.venv`, installs the local `crazyflow` and `gatekeeper` packages in
+editable mode, and installs the plotting and development tools. `uv.lock` records
+the dependencies. The numerical examples default to JAX on CPU and include JAX
+compilation on startup. MuJoCo viewer and video examples also require a working
+OpenGL backend; the randomized benchmark is headless.
 
 For pip instead:
 
@@ -32,16 +42,84 @@ For CUDA 12 on Linux, add `--extra gpu` to `uv sync`. JAX is pinned to 0.11.1
 and MuJoCo to 3.12.0. Import `crazyflow` before SciPy; if another library imports
 SciPy first, set `SCIPY_ARRAY_API=1` before starting Python.
 
-## Run the examples
+## Run the urban gatekeeper example
+
+The main example executes the full Babyshark dynamics in a city scene with tall
+building constraints and bounded, filtered random wind:
+
+```bash
+uv run python -m examples.vtol_tt_gk --duration 60 --plot
+```
+
+It defaults to asynchronous ET-GK. Set `GATEKEEPER_MODE` near the top of
+[`examples/vtol_tt_gk.py`](examples/vtol_tt_gk.py) to `"nominal"`, `"tt"`, or
+`"et"`, and set `EXECUTION_MODE` to `"sync"` or `"async"`. The same file
+contains the start, goal, buildings, wind, gatekeeper period, compute-time bound,
+recording, and camera settings.
+
+The run reports collisions, clearance, loop and gatekeeper computation time,
+backup usage, and full-search frequency. It writes the requested trajectory CSV
+and optional PNG. With the default `RECORD = True`, it also records a MuJoCo MP4
+and periodic vector SVG snapshots at the paths configured in that file. Rendering
+requires an available MuJoCo OpenGL backend.
+
+### Compare nominal, TT-GK, and ET-GK
+
+The headless benchmark evaluates paired scenarios with the same initial
+condition, goal, buildings, and wind realization for each algorithm:
+
+```bash
+uv run python -m examples.benchmark_vtol_gk \
+  --n-trials 5 \
+  --algorithms nominal tt_gk et_gk \
+  --execution-mode async \
+  --plot
+```
+
+By default it creates jittered urban scenarios balanced between clear and
+obstructed direct routes. Use `--scenario-mode fixed --n-trials 1` to reproduce
+the demonstrated layout, `--no-wind` to disable disturbances, or
+`--execution-mode sync` for blocking searches. Results are saved under
+`runs/vtol_benchmark/` as per-run and summary CSVs, scenario JSON, optional PNGs,
+and, for a single three-algorithm scenario, trajectory and gatekeeper-time SVGs.
+Scenarios without a valid initial gatekeeper plan are discarded for every method
+so comparisons remain paired.
+
+Run `--help` for all duration, optimizer, seed, compute-bound, and output options.
+The checked-in [`docs/index.html`](docs/index.html) reports the 50-trial study
+used by the paper website; it is a recorded result, not regenerated when the site
+is opened. In those paired asynchronous trials, the nominal policy collided in
+26/50 cases, while TT-GK and ET-GK had no collisions. ET-GK reduced mean full
+switching-time searches from 106.96 to 36.96 (65.4%) and mean gatekeeper time per
+sample from 56.558 ms to 31.623 ms (44.1%); two TT-GK trials and one ET-GK trial
+timed out without violating a safety constraint.
+
+### Calibrate the wind-deviation bound
+
+Candidate validation tightens path clearance linearly in time using an empirical
+wind-deviation slope. Re-estimate the slope for the configured wind limits with:
+
+```bash
+uv run python -m examples.calibrate_vtol_wind_beta \
+  --trials 50 \
+  --seed 7 \
+  --safety-factor 1.2
+```
+
+The script prints the empirical and safety-factored slopes. Apply a newly
+calibrated value to `DEVIATION_SLOPE` in the gatekeeper example and benchmark.
+
+## Run the nominal flight examples
 
 ```bash
 uv run python -m examples.quadrotor_waypoints --plot
 uv run python -m examples.vtol_waypoints --plot
 ```
 
-The quadrotor follows nearby position targets. The default VTOL run starts in
-hover at 30 m, transitions to wingborne forward flight at 21 m/s, then slows down
-and hovers at its destination. It runs for 64 simulated seconds:
+These examples open a live MuJoCo viewer, save a trajectory CSV, and optionally
+save a PNG. The quadrotor follows nearby position targets. The default VTOL run
+starts in hover at 30 m, transitions to wingborne forward flight at 21 m/s, then
+slows down and hovers at its destination. It runs for 64 simulated seconds:
 
 | Time (s) | Flight phase |
 | --- | --- |
@@ -54,7 +132,8 @@ and hovers at its destination. It runs for 64 simulated seconds:
 The VTOL run saves `runs/vtol_transition.csv` and, with `--plot`, a PNG showing
 position, speed, altitude, and actual lift/pusher motor states. The CSV includes
 the full 21-state vehicle state, eight controller commands, reference motion,
-and phase IDs `0` through `4` in the table's order. No display is needed.
+and phase IDs `0` through `4` in the table's order. A display and working OpenGL
+backend are needed for the live viewer.
 
 The original low-speed VTOL waypoint example remains available:
 
@@ -65,6 +144,66 @@ uv run python -m examples.vtol_waypoints --maneuver waypoints --plot
 Use `--variant propwash` or `--variant coupled` to try the other aerodynamic
 models. `--duration` changes the simulation end time without rescaling the flight
 schedule; omit it to complete the full maneuver. Use `--help` for output options.
+
+## Gatekeeper design
+
+The `gatekeeper` package operates on the same full nonlinear VTOL dynamics used
+for execution:
+
+- `ReferenceNMPC` optimizes a bounded acceleration sequence with a reduced
+  position/velocity model. It materializes the result as a 10 s maneuver and
+  10 s terminal hover reference, then rolls that reference through the full
+  controller and 21-state aircraft model.
+- `TTGatekeeper` searches candidate nominal-to-backup switching times from latest
+  to earliest and commits the latest candidate that passes independent hard
+  validation. If no new candidate is valid, the previously committed plan stays
+  active.
+- Validation checks every 2 ms RK4 state for obstacle clearance, verifies motor
+  and surface bounds, and requires the final state to lie in a numerically checked
+  local hover terminal set.
+- Spherical and axis-aligned cuboid obstacle fields conservatively inflate each
+  obstacle by the Babyshark's 1.328 m enclosing radius plus a configurable safety
+  margin (0.5 m by default).
+- ET-GK uses the remaining committed switching time and a computation-time bound
+  to skip unnecessary searches. `AsyncGatekeeper` runs a search in one background
+  worker, trims a completed candidate by the elapsed execution time, and validates
+  it again before committing it.
+- A nonzero `deviation_slope` further tightens path and terminal clearance as a
+  function of prediction time to account for bounded wind-model deviation.
+
+The nominal and backup reference trackers both execute at 100 Hz; each control
+interval contains five 500 Hz VTOL dynamics steps. The urban examples use a
+12 m/s nominal cruise reference and cuboid building geometry.
+
+The principal public types are `TTGatekeeper`, `TTGatekeeperConfig`,
+`ReferenceNMPC`, `ReferenceNMPCConfig`, `HoverTerminalSet`,
+`SphereObstacleField3D`, and `validate_trajectory`. Cuboid environments and the
+asynchronous wrapper are available from `gatekeeper.environment` and
+`gatekeeper.async_gatekeeper`, respectively.
+
+## Paper website and comparison media
+
+Serve the static site locally from the repository root:
+
+```bash
+uv run python -m http.server 8000 --directory docs
+```
+
+Then open `http://localhost:8000`. The website embeds the checked-in nominal,
+TT-GK, and ET-GK MuJoCo recordings and their poster images. To render new
+fixed-scenario web sources without changing the main example, run:
+
+```bash
+uv run python -m examples.render_vtol_web_comparison \
+  --mode et \
+  --execution-mode async \
+  --output runs/web/mujoco-et-gk.mp4
+```
+
+`--mode` accepts `nominal`, `tt`, or `et`. The wrapper fixes the paper scenario,
+uses a web-resolution renderer, adds the event-status overlay for gatekeeper
+runs, and also writes a CSV beside the MP4. Use `--help` to change duration,
+optimizer iterations, frame rate, and resolution.
 
 ## Dynamics models
 
@@ -130,7 +269,9 @@ The aerodynamic coefficients reference B. P. Graesdal's
 Unmanned Aerial Vehicle*](https://ntnuopen.ntnu.no/ntnu-xmlui/handle/11250/2981320),
 NTNU, 2021. Motor lag, speed limits, low-speed regularization, and the optional
 interaction effects include modeling assumptions; these are documented in the
-model source. The supplied airframe mesh is a schematic visualization.
+model source. The supplied procedural airframe mesh is a reference-driven
+schematic with a blended fuselage, swept wing, twin motor booms, raised arch
+tail, and landing gear; it is not manufacturer CAD or measured geometry.
 
 ## Write a controller
 
@@ -179,12 +320,21 @@ is separate from the standalone vehicle ODEs.
 ```text
 crazyflow/
   dynamics/       Vehicle equations and parameters
-  drones/         Physical parameters, MuJoCo models, and meshes
+  drones/         Physical parameters, MuJoCo models, and procedural meshes
   control/        Nominal Mellinger and VTOL controllers and flight references
   sim/            Batched simulation, integration, and rendering
   envs/           Basic Gymnasium flight environments
-examples/         Quadrotor waypoint and VTOL hover/cruise/hover flights
-tests/            Dynamics and simulation checks
+gatekeeper/
+  controllers/    Reduced-order backup reference NMPC
+  models/         Closed-loop VTOL rollout and bounded-wind helpers
+  environment.py  Inflated sphere and cuboid obstacle fields
+  terminal_set.py Local hover terminal set
+  validation.py   Independent dense-trajectory validation
+  tt_gatekeeper.py, async_gatekeeper.py
+                  Switching-time search and asynchronous candidate updates
+examples/         Flight demos, urban GK simulation, benchmark, and web renderer
+docs/             Static paper website, figures, posters, and comparison videos
+tests/            Dynamics, simulation, terminal-set, backup, and GK checks
 ```
 
 Run the checks with:
@@ -195,11 +345,16 @@ uv run ruff check .
 ```
 
 The default test suite includes the full hover → cruise → hover cycle for all
-three VTOL variants, checking altitude, wing-supported cruise, bounded commands,
-and final stationary hover. To run only those flight checks:
+three VTOL variants; full-state rollout consistency; obstacle inflation; dense
+collision validation; backup NMPC; terminal-set invariance; maximum-switch-time
+commitment; and committed-plan fallback. To run focused groups:
 
 ```bash
 uv run pytest tests/test_vtol_flight.py -q
+uv run pytest \
+  tests/test_gatekeeper_vtol.py \
+  tests/test_gatekeeper_backup.py \
+  tests/test_tt_gatekeeper_vtol.py -q
 ```
 
 ## Acknowledgments
