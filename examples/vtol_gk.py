@@ -98,11 +98,7 @@ GOAL_SPEED_TOLERANCE = 8.0
 # True: Matplotlib window plus saved MuJoCo video.
 RECORD = True
 VIDEO_FPS = 6
-SVG_FRAME_INTERVAL = 60
-VIDEO_PATH = Path(f"recorded/ {GATEKEEPER_MODE} vtol_tt_gk.mp4")
-SVG_FRAME_DIRECTORY = VIDEO_PATH.with_name(
-    f"{VIDEO_PATH.stem}_frames_svg"
-)
+VIDEO_PATH = Path(f"recorded/ {GATEKEEPER_MODE} vtol_gk.mp4")
 
 if RECORD:
     NOMINAL_TRAJECTORY_COLOR = np.array([1.0, 0.55, 0.05, 0.95])
@@ -256,129 +252,10 @@ def add_event_status_overlay(
     draw.text((x, y), text, fill=color, font=font)
     return np.asarray(image)
 
-def save_vector_snapshot_svg(
-    output_path: Path,
-    positions: list[np.ndarray],
-    modes: list[str],
-    wind: np.ndarray,
-    aircraft_position: np.ndarray,
-    event_active: bool,
-) -> None:
-    """Save an editable vector reconstruction of the current scene."""
-    import matplotlib
-    from matplotlib.figure import Figure
-
-    with matplotlib.rc_context({"svg.fonttype": "none"}):
-        figure = Figure(figsize=(12, 6))
-        axis = figure.add_subplot(111, projection="3d")
-
-        for building in TALL_BUILDINGS:
-            bottom = max(0.0, building["cz"] - building["hz"])
-            top = building["cz"] + building["hz"]
-            axis.bar3d(
-                building["cx"] - building["hx"],
-                building["cy"] - building["hy"],
-                bottom,
-                2.0 * building["hx"],
-                2.0 * building["hy"],
-                top - bottom,
-                color="#303846",
-                edgecolor="#161b22",
-                linewidth=0.6,
-                alpha=0.8,
-                shade=False,
-            )
-
-        points = np.asarray(positions, dtype=float)
-        run_start = 0
-        while run_start < len(modes):
-            mode = modes[run_start]
-            run_end = run_start + 1
-            while run_end < len(modes) and modes[run_end] == mode:
-                run_end += 1
-            segment = points[run_start:run_end + 1]
-            axis.plot(
-                segment[:, 0],
-                segment[:, 1],
-                segment[:, 2],
-                color="#e31a1c" if mode == "backup" else "#ff8c00",
-                linewidth=2.0,
-            )
-            run_start = run_end
-
-        speed = np.linalg.norm(wind)
-        if speed > 1e-3:
-            strength = np.clip(
-                speed / np.linalg.norm(np.asarray(WIND_LIMITS)),
-                0.0,
-                1.0,
-            )
-            direction = wind / speed
-            vectors = np.tile(direction, (len(WIND_ARROW_ORIGINS), 1))
-            arrow_length = WIND_ARROW_MIN_LENGTH + strength * (
-                WIND_ARROW_MAX_LENGTH - WIND_ARROW_MIN_LENGTH
-            )
-            axis.quiver(
-                WIND_ARROW_ORIGINS[:, 0],
-                WIND_ARROW_ORIGINS[:, 1],
-                WIND_ARROW_ORIGINS[:, 2],
-                vectors[:, 0],
-                vectors[:, 1],
-                vectors[:, 2],
-                length=arrow_length,
-                normalize=True,
-                color="#2c7fb8",
-                linewidth=0.5,
-                arrow_length_ratio=0.3,
-            )
-
-        axis.scatter(*START, color="black", s=35, marker="o", label="Start")
-        axis.scatter(*GOAL, color="gold", edgecolor="black", s=45, marker="D", label="Goal")
-        axis.scatter(
-            *aircraft_position,
-            color="black",
-            s=55,
-            marker="^",
-            label="VTOL",
-        )
-
-        status = "Event-Active" if event_active else "Event-Inactive"
-        status_color = "#d7191c" if event_active else "#1a9641"
-        axis.text2D(
-            0.98,
-            0.96,
-            status,
-            transform=axis.transAxes,
-            ha="right",
-            va="top",
-            color=status_color,
-            fontsize=12,
-            fontweight="bold",
-        )
-
-        axis.set_xlim(*WIND_FIELD_X)
-        axis.set_ylim(*WIND_FIELD_Y)
-        axis.set_zlim(0.0, max(WIND_FIELD_Z) + 5.0)
-        axis.set_xlabel("x [m]")
-        axis.set_ylabel("y [m]")
-        axis.set_zlabel("z [m]")
-        axis.view_init(elev=28.0, azim=-68.0)
-        axis.set_box_aspect((2.8, 1.0, 0.65))
-        axis.legend(loc="upper left")
-        axis.grid(alpha=0.2)
-
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        figure.savefig(
-            output_path,
-            format="svg",
-            bbox_inches="tight",
-            transparent=True,
-        )
-
 def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--duration", type=float, default=60.0)
-    parser.add_argument("--output", type=Path, default=Path("runs/vtol_tt_gk.csv"))
+    parser.add_argument("--output", type=Path, default=Path("runs/vtol_gk.csv"))
     parser.add_argument("--plot", action="store_true")
     parser.add_argument("--max-iterations", type=int, default=60)
     args = parser.parse_args()
@@ -625,10 +502,7 @@ def main() -> None:
 
         if RECORD:
             VIDEO_PATH.parent.mkdir(parents=True, exist_ok=True)
-            SVG_FRAME_DIRECTORY.mkdir(parents=True, exist_ok=True)
-            recorded_frame_index = 0
-            vector_svg_count = 0
-            
+
             import imageio.v2 as imageio
             import matplotlib.pyplot as plt
 
@@ -985,19 +859,6 @@ def main() -> None:
                 plt.pause(0.001)
                 video_writer.append_data(frame)
 
-                if recorded_frame_index % SVG_FRAME_INTERVAL == 0:
-                    save_vector_snapshot_svg(
-                        SVG_FRAME_DIRECTORY / f"frame_{recorded_frame_index:06d}.svg",
-                        trajectory_positions,
-                        trajectory_modes,
-                        wind_np,
-                        following_np[:3],
-                        latest_event_active,
-                    )
-                    vector_svg_count += 1
-
-                recorded_frame_index += 1
-
             if gatekeeper_sample:
                 remaining_time = remaining_steps * CONTROL_DT
 
@@ -1233,10 +1094,6 @@ def main() -> None:
 
     if RECORD:
         print(f"Video: {VIDEO_PATH}")
-        print(
-            f"Vector SVG snapshots: {vector_svg_count} saved to "
-            f"{SVG_FRAME_DIRECTORY}"
-        )
 
 
 if __name__ == "__main__":

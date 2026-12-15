@@ -123,7 +123,7 @@ def main() -> None:
     print(f"Empirical beta: {empirical_beta:.6f} m/s")
     print(f"Recommended beta: {recommended_beta:.6f} m/s")
     print()
-    print("Set in examples/vtol_tt_gk.py:")
+    print("Set in examples/vtol_gk.py:")
     print(f"DEVIATION_SLOPE = {recommended_beta:.6f}")
 
 

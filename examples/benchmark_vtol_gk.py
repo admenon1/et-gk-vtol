@@ -3,7 +3,7 @@
 
 The benchmark is headless: it uses the same 21-state Babyshark dynamics,
 controller, wind model, cuboid clearances, backup NMPC, and gatekeeper logic as
-``examples/vtol_tt_gk.py`` without opening a MuJoCo viewer.
+``examples/vtol_gk.py`` without opening a MuJoCo viewer.
 Scenarios without a valid initial gatekeeper plan are discarded for all methods.
 
 Arguments:
