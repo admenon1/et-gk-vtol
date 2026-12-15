@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+
+  <title>Computationally Efficient and Safe Urban VTOL Flight</title>
+  <meta
+    name="description"
+    content="Computationally Efficient and Safe Urban VTOL Aircraft Flight Under Wind Disturbances via Event-Triggered gatekeeper."
+  >
+  <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+  <main>
+    <header class="paper-header">
+      <h1>
+        Computationally Efficient and Safe Urban VTOL Aircraft Flight
+        Under Wind Disturbances via Event-Triggered gatekeeper
+      </h1>
+
+      <p class="authors">
+        <a href="https://aswin-d-menon.github.io">Aswin D. Menon<sup>1</sup></a>,
+        <a href="https://www.taekyung.me/">Taekyung Kim<sup>2</sup></a>,
+        Dimitra Panagou<sup>1,2</sup>
+      </p>
+
+      <p class="affiliations">
+        <sup>1</sup>Department of Aerospace Engineering,
+        University of Michigan<br>
+        <sup>2</sup>Department of Robotics,
+        University of Michigan
+      </p>
+
+      <p class="review-status">Under review at the AIAA AVIATION 2027 Forum</p>
+
+      <p class="links">
+        <a href="https://github.com/admenon1/et-gk-vtol">Code</a>
+      </p>
+    </header>
+
+    <figure class="hero-figure">
+      <img
+        src="assets/et-gk-overview.svg"
+        alt="Overview of the Babyshark VTOL aircraft and the urban navigation case study"
+      >
+      <figcaption>
+        Overview of the urban VTOL case study. The nominal trajectory intersects
+        an obstacle, whereas ET-GK validates a nominal-backup trajectory that
+        avoids the buildings and reaches the terminal set.
+      </figcaption>
+    </figure>
+
+    <section aria-labelledby="overview-heading">
+      <h2 id="overview-heading">Overview</h2>
+
+      <p>
+        Autonomous vertical-takeoff-and-landing (VTOL) aircraft operating in
+        urban environments must satisfy safety constraints in the presence of
+        buildings, actuator limits, and atmospheric disturbances. The nominal
+        flight controller is designed to track a task-oriented reference, but it
+        does not provide an independent guarantee of obstacle avoidance.
+      </p>
+
+      <p>
+        Gatekeeper is a backup-based safety filter that evaluates candidate
+        trajectories consisting of a nominal segment followed by a backup
+        maneuver. A candidate is accepted only if it remains in the safe set and
+        reaches a terminal controlled-invariant set. The standard time-triggered
+        implementation repeats the switching-time search at every gatekeeper
+        sample. For nonlinear constrained systems like the VTOL considered here, each candidate backup
+        reference is usually generated through constrained optimization, making repeated
+        searches computationally expensive.
+      </p>
+
+      <p>
+        Event-Triggered gatekeeper (ET-GK) reduces this computational burden by
+        re-executing the switching-time search only when the remaining certified
+        switching time approaches expiration. The formulation accounts for
+        bounded wind disturbances and considers asynchronous execution of the switching time 
+        with respect to the low level controller.
+      </p>
+    </section>
+
+    <section aria-labelledby="method-heading">
+      <h2 id="method-heading">Event-Triggered gatekeeper</h2>
+
+      <p>
+        At an event-active sampling instant, ET-GK searches over candidate
+        switching times and commits the disturbance-robustly valid
+        nominal-backup trajectory with the maximal switching time. At subsequent event-inactive instants, the
+        search is bypassed and the committed trajectory remains active.
+      </p>
+
+      <dl class="method-list">
+        <div>
+          <dt>Candidate construction</dt>
+          <dd>
+            Apply the nominal policy up to a candidate switching time and the
+            obstacle-aware backup policy thereafter. The candidate is rolled out
+            with the nominal 21-state aircraft model.
+          </dd>
+        </div>
+        <div>
+          <dt>Robust validation</dt>
+          <dd>
+            Tighten the safe-set and terminal-set conditions using an empirical
+            wind-deviation bound. Only candidates satisfying both conditions are
+            valid for commitment.
+          </dd>
+        </div>
+        <div>
+          <dt>Event condition</dt>
+          <dd>
+            Re-execute the search when the remaining switching time satisfies
+            <i>T</i><sup>rem</sup><sub>S</sub> &le;
+            &Delta;<i>t</i> + <i>T</i><sub>compute</sub>. <i>T</i><sub>compute</sub> 
+            reserves time for an asynchronous search to finish before the
+            committed switching time expires.
+          </dd>
+        </div>
+        <div>
+          <dt>Asynchronous update</dt>
+          <dd>
+            When the background search finishes, trim the candidate by the elapsed
+            time and validate it again. Replace the committed trajectory only if
+            the updated candidate remains valid.
+          </dd>
+        </div>
+      </dl>
+    </section>
+
+    <section aria-labelledby="system-heading">
+      <h2 id="system-heading">Urban VTOL case study</h2>
+
+      <p>
+        The case study uses the 21-state Babyshark lift-plus-cruise VTOL model in
+        Crazyflow. The model includes rigid-body position and attitude, linear and
+        angular velocity, four lift-rotor states, one pusher-propeller state, and
+        elevator, aileron, and rudder states. Aerodynamic forces and moments are
+        evaluated using wind-relative airspeed.
+      </p>
+
+      <p>
+        The nominal policy tracks a direct reference toward the goal at 12 m/s.
+        The backup policy uses the same 100 Hz low-level controller but tracks an
+        obstacle-aware reference generated by a reduced-order position-velocity
+        model predictive controller. The reference contains a 10 s maneuver
+        followed by a 10 s terminal hover and is validated using the full
+        nonlinear aircraft model.
+      </p>
+
+      <div class="table-wrapper" tabindex="0">
+        <table class="parameter-table">
+          <tbody>
+            <tr>
+              <th scope="row">Aircraft</th>
+              <td>Babyshark lift-plus-cruise VTOL</td>
+              <th scope="row">State dimension</th>
+              <td>21</td>
+            </tr>
+            <tr>
+              <th scope="row">Mass</th>
+              <td>12.14 kg</td>
+              <th scope="row">Wingspan</th>
+              <td>2.5 m</td>
+            </tr>
+            <tr>
+              <th scope="row">Low-level control</th>
+              <td>100 Hz</td>
+              <th scope="row">Gatekeeper sampling</th>
+              <td>10 Hz</td>
+            </tr>
+            <tr>
+              <th scope="row">Horizontal wind bound</th>
+              <td>1.0 m/s per axis</td>
+              <th scope="row">Vertical wind bound</th>
+              <td>0.5 m/s</td>
+            </tr>
+            <tr>
+              <th scope="row">Vehicle radius</th>
+              <td>1.328 m</td>
+              <th scope="row">Additional safety margin</th>
+              <td>0.5 m</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure style="text-align: center;">
+        <img
+          src="assets/urban-vtol-et-gk.png"
+          alt="MuJoCo rendering of the VTOL aircraft navigating between buildings under wind disturbances"
+          loading="lazy",
+          style="width: 50%; height: auto; display: block; margin: 0 auto;"
+        >
+        <figcaption>
+          MuJoCo rendering of an asynchronous ET-GK trial. Tall buildings are
+          treated as obstacles, and the magenta arrows indicate the applied wind
+          disturbance.
+        </figcaption>
+      </figure>
+    </section>
+
+    <section aria-labelledby="simulation-comparison-heading">
+      <h2 id="simulation-comparison-heading">Fixed-scenario MuJoCo simulations</h2>
+
+      <p>
+        The recordings below compare the nominal policy, asynchronous TT-GK,
+        and asynchronous ET-GK in the same scenario. Each run uses the same initial
+        condition, goal, obstacle geometry, wind realization, and camera view.
+      </p>
+
+      <div class="simulation-comparison">
+        <figure class="simulation-panel">
+          <h3>Nominal</h3>
+          <video
+            autoplay
+            muted
+            loop
+            playsinline
+            preload="metadata"
+            poster="assets/mujoco-nominal-poster.jpg"
+            aria-label="Nominal-policy MuJoCo simulation"
+          >
+            <source src="assets/mujoco-nominal.mp4" type="video/mp4">
+            Your browser does not support embedded video.
+          </video>
+          <figcaption>
+            Direct reference tracking without the gatekeeper safety filter.
+          </figcaption>
+        </figure>
+
+        <figure class="simulation-panel">
+          <h3>TT-GK</h3>
+          <video
+            autoplay
+            muted
+            loop
+            playsinline
+            preload="metadata"
+            poster="assets/mujoco-tt-gk-poster.jpg"
+            aria-label="Time-triggered gatekeeper MuJoCo simulation"
+          >
+            <source src="assets/mujoco-tt-gk.mp4" type="video/mp4">
+            Your browser does not support embedded video.
+          </video>
+          <figcaption>
+            TT-GK performs a switching time search whenever there are no search in progress.
+          </figcaption>
+        </figure>
+
+        <figure class="simulation-panel">
+          <h3>ET-GK</h3>
+          <video
+            autoplay
+            muted
+            loop
+            playsinline
+            preload="metadata"
+            poster="assets/mujoco-et-gk-poster.jpg"
+            aria-label="Event-triggered gatekeeper MuJoCo simulation"
+          >
+            <source src="assets/mujoco-et-gk.mp4" type="video/mp4">
+            Your browser does not support embedded video.
+          </video>
+          <figcaption>
+            ET-GK bypasses the switching time search during event-inactive
+            intervals, or when there is a search in progress in the background.
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section aria-labelledby="comparison-heading">
+      <h2 id="comparison-heading">Closed-loop comparison</h2>
+
+      <p>
+        In the fixed urban case, the standalone nominal policy enters the
+        obstructed region and collides. TT-GK and ET-GK avoid the buildings and
+        reach the goal along closely matched trajectories. TT-GK performs a full
+        switching-time search at every gatekeeper sample, whereas ET-GK bypasses
+        the search at event-inactive samples.
+      </p>
+
+      <div class="comparison">
+        <figure>
+          <img
+            src="assets/trajectory-comparison.svg"
+            alt="Closed-loop trajectories for the nominal policy, TT-GK, and ET-GK"
+            loading="lazy"
+          >
+          <figcaption>
+            Closed-loop trajectories for the nominal policy, TT-GK, and ET-GK.
+          </figcaption>
+        </figure>
+
+        <figure>
+          <div class="plot-crop">
+            <img
+              src="assets/gk-time-comparison.svg"
+              alt="Gatekeeper computation time for TT-GK and ET-GK"
+              loading="lazy"
+            >
+          </div>
+          <figcaption>
+            Gatekeeper computation time at each sampling instant.
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section aria-labelledby="results-heading">
+      <h2 id="results-heading">Asynchronous simulation results</h2>
+
+      <p>
+        The asynchronous implementation was evaluated over 50 paired randomized
+        trials. Initial position, goal position, wind realization, and the
+        locations of three to six tall buildings were varied. Each method was
+        evaluated on the same realization, and cases without an initially valid
+        gatekeeper candidate were excluded for all methods.
+      </p>
+
+      <p>
+        The nominal policy collided in 26 of the 50 trials. TT-GK and ET-GK had
+        no collisions and produced comparable minimum clearance and backup-policy
+        usage. ET-GK reduced the mean number of full switching-time searches from
+        106.96 to 36.96, a reduction of approximately <strong>65.4%</strong>, and
+        reduced the mean gatekeeper computation time per sample from 56.558 ms to
+        31.623 ms, a reduction of approximately <strong>44.1%</strong>.
+      </p>
+
+      <div class="table-wrapper" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Method</th>
+              <th scope="col">Success</th>
+              <th scope="col">Collision</th>
+              <th scope="col">Minimum clearance (m)</th>
+              <th scope="col">Loop time (ms)</th>
+              <th scope="col">GK time (ms/sample)</th>
+              <th scope="col">Backup use (%)</th>
+              <th scope="col">Full searches</th>
+              <th scope="col">GK samples</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Nominal</th>
+              <td>24/50 (48%)</td>
+              <td>26/50 (52%)</td>
+              <td>2.493 &plusmn; 3.771</td>
+              <td>0.234 &plusmn; 0.009</td>
+              <td>&mdash;</td>
+              <td>&mdash;</td>
+              <td>&mdash;</td>
+              <td>&mdash;</td>
+            </tr>
+            <tr>
+              <th scope="row">TT-GK</th>
+              <td>48/50 (96%)</td>
+              <td>0/50 (0%)</td>
+              <td>2.878 &plusmn; 3.458</td>
+              <td>2.912 &plusmn; 0.746</td>
+              <td>56.558 &plusmn; 5.807</td>
+              <td>28.94 &plusmn; 23.18</td>
+              <td>106.96 &plusmn; 42.35</td>
+              <td>184.56 &plusmn; 97.01</td>
+            </tr>
+            <tr>
+              <th scope="row">ET-GK</th>
+              <td>49/50 (98%)</td>
+              <td>0/50 (0%)</td>
+              <td>2.872 &plusmn; 3.549</td>
+              <td>2.937 &plusmn; 0.527</td>
+              <td>31.623 &plusmn; 12.731</td>
+              <td>28.67 &plusmn; 21.69</td>
+              <td>36.96 &plusmn; 45.33</td>
+              <td>183.86 &plusmn; 90.03</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="table-note">
+        Non-count values are reported as mean &plusmn; standard deviation. The
+        unsuccessful TT-GK and ET-GK trials timed out without violating the
+        safety constraints.
+      </p>
+    </section>
+
+    <!-- <section aria-labelledby="citation-heading">
+      <h2 id="citation-heading">BibTeX</h2>
+      <pre><code>@unpublished{menon2027urbanvtol,
+  author = {Menon, Aswin D. and Kim, Taekyung and Panagou, Dimitra},
+  title  = {Computationally Efficient and Safe Urban VTOL Aircraft Flight
+            Under Wind Disturbances via Event-Triggered gatekeeper},
+  note   = {Under review at the AIAA AVIATION 2027 Forum},
+  year   = {2027}
+}</code></pre>
+    </section> -->
+  </main>
+
+  <footer>
+    University of Michigan
+  </footer>
+</body>
+</html>

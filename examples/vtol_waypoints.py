@@ -48,7 +48,7 @@ def main() -> None:
         control=Control.actuator,
         freq=500,
         device="cpu",
-        enable_mjx=False,
+        enable_mjx=True,
         vtol_model=make_model(args.variant),
     )
     model = sim.data.params.model
@@ -85,6 +85,12 @@ def main() -> None:
             if index < n_steps:
                 sim.actuator_control(command[None, None])
                 sim.step(sim.freq // control_freq)
+            sim.render(mode="human", width=3840, height=2160)
+            # Configure camera angles and distance
+            sim.viewer.viewer.cam.distance = 5.0     # Distance from the lookat target (meters)
+            sim.viewer.viewer.cam.azimuth = 130.0      # Rotation around the target (degrees, 0-360)
+            sim.viewer.viewer.cam.elevation = -30.0   # Camera tilt angle (degrees, negative looks down)
+            sim.viewer.viewer.cam.lookat[:] = state[:3]
     finally:
         sim.close()
 

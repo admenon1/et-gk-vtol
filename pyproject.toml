@@ -37,7 +37,7 @@ Repository = "https://github.com/tkkim-robot/et-gk"
 dev = ["pytest>=8.4", "ruff"]
 
 [tool.setuptools.packages.find]
-include = ["crazyflow*"]
+include = ["crazyflow*", "gatekeeper*"]
 
 [tool.setuptools.package-data]
 crazyflow = ["scene.xml"]

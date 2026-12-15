@@ -1,205 +1,224 @@
-# ET-GK
+# Event-Triggered Gatekeeper
 
-A Crazyflow-based starting point for aerial vehicle control projects. The repository
-contains quadrotor and Babyshark lift-plus-cruise VTOL dynamics, a batched JAX
-simulator, and basic flight examples. The examples use nominal tracking
-controllers that can be replaced with a student's own controller.
+Safe urban VTOL flight under bounded wind disturbances.
 
-## Install
+This repository contains the reference implementation of an event-triggered  
+gatekeeper (ET-GK) for a 21-state Babyshark lift-plus-cruise VTOL aircraft. It  
+combines the full nonlinear aircraft dynamics, a nominal flight controller, a  
+reduced-order backup NMPC, safety validation, asynchronous planning,  
+urban obstacle fields, and bounded wind disturbances.
 
-Use Python 3.12 or newer and [uv](https://docs.astral.sh/uv/).
+![Overview of the Event-Triggered Gatekeeper urban VTOL case study](docs/assets/et-gk-overview.svg)
+
+The nominal controller tracks a direct flight reference. Gatekeeper checks a  
+candidate trajectory made of a nominal segment followed by a backup maneuver and  
+commits it only when the complete trajectory is safe. ET-GK avoids repeating the  
+full switching-time search while the previously certified trajectory still has enough  
+time remaining.
+
+The [paper website](docs/index.html) contains the method overview, simulation recordings,   
+comparison plots, and the reported randomized-trial results.
+
+## Run the code
+
+### Requirements
+
+- Python 3.12 or newer
+- uv
+
+### 1. Install
+
+Clone the repository and install the locked environment:
 
 ```bash
-git clone https://github.com/tkkim-robot/et-gk.git
-cd et-gk
+git clone https://github.com/admenon1/et-gk-vtol.git
+cd et-gk-vtol
 uv sync --python 3.12 --locked --extra examples
 ```
 
-This creates `.venv`, installs the local `crazyflow` package in editable mode, and
-installs the plotting and development tools. `uv.lock` records the dependencies.
-The examples run on CPU without a display or GPU and include JAX compilation
-on startup.
+This creates `.venv` and installs the local `crazyflow` and `gatekeeper`
+packages in editable mode. The first run includes JAX compilation and will take
+longer than later runs.
 
-For pip instead:
+To use pip instead of uv:
 
 ```bash
+git clone https://github.com/admenon1/et-gk-vtol.git
+cd et-gk-vtol
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e '.[examples]'
 ```
 
-For CUDA 12 on Linux, add `--extra gpu` to `uv sync`. JAX is pinned to 0.11.1
-and MuJoCo to 3.12.0. Import `crazyflow` before SciPy; if another library imports
-SciPy first, set `SCIPY_ARRAY_API=1` before starting Python.
+For CUDA 12 on Linux:
 
-## Run the examples
+```bash
+git clone https://github.com/admenon1/et-gk-vtol.git
+cd et-gk-vtol
+uv sync --python 3.12 --locked --extra examples --extra gpu
+```
+
+JAX is pinned to 0.11.1 and MuJoCo to 3.12.0. Import `crazyflow` before SciPy. If
+another library imports SciPy first, start Python with `SCIPY_ARRAY_API=1` set.
+
+### 2. Run the full ET-GK simulation
+
+From the repository root:
+
+```bash
+uv run python -m examples.vtol_gk --duration 60 --plot
+```
+
+This runs the full Babyshark dynamics through the urban environment with:
+
+- asynchronous event-triggered gatekeeper updates;
+- a 12 m/s nominal cruise reference;
+- four tall-building obstacles;
+- bounded random wind;
+
+The simulation prints the current event state, active policy, wind, aircraft  
+position, remaining switching time, obstacle clearance, and search  
+status. At the end it reports collision count, minimum clearance, loop and  
+gatekeeper computation time, backup usage, and full-search frequency.
+
+The default trajectory is written to `runs/vtol_gk.csv`. `--plot` saves a
+plot beside the CSV. With `RECORD = True`, the script also records a MuJoCo MP4
+at the path configured in [`examples/vtol_gk.py`](examples/vtol_gk.py).
+
+The main configuration is kept near the top of that file:
+
+| Setting           | Default           | Info                                          |
+| ----------------- | ----------------- | --------------------------------------------- |
+| `GATEKEEPER_MODE` | `"et"`            | `"nominal"`, `"tt"`, or `"et"`                |
+| `EXECUTION_MODE`  | `"async"`         | synchronous or asynchronous gatekeeper search |
+| `START`, `GOAL`   | Fixed urban route | Initial and target position                   |
+| `TALL_BUILDINGS`  | Four buildings    | Obstacle geometry                             |
+| `WIND_ENABLED`    | `True`            | Enable the bounded disturbance                |
+| `DEVIATION_SLOPE` | `0.139494`        | Disturbance Deviation Bound                   |
+| `RECORD`          | `True`            | Save a rendered MP4                           |
+
+### 3. Reproduce the fixed comparison
+
+Run the nominal controller, time-triggered gatekeeper, and event-triggered
+gatekeeper on the same initial condition, buildings, and wind realization:
+
+```bash
+uv run python -m examples.benchmark_vtol_gk \
+  --scenario-mode fixed \
+  --n-trials 1 \
+  --algorithms nominal tt_gk et_gk \
+  --execution-mode async \
+  --plot
+```
+
+The benchmark writes per-run CSV files, a summary CSV, scenario JSON, and plots
+under `runs/vtol_benchmark/`. A single three-method run also produces trajectory
+and gatekeeper-time SVGs. Scenarios without a valid initial gatekeeper plan are
+discarded for every method so that the comparison remains paired.
+
+For randomized trials:
+
+```bash
+uv run python -m examples.benchmark_vtol_gk \
+  --n-trials 50 \
+  --seed 42 \
+  --algorithms nominal tt_gk et_gk \
+  --execution-mode async \
+  --plot \
+  --output-dir runs/vtol_benchmark
+```
+
+Use `--no-wind` to remove the disturbance or `--execution-mode sync` to make
+the switching-time searches blocking. Run the following for every available
+option:
+
+```bash
+uv run python -m examples.benchmark_vtol_gk --help
+```
+
+## Simulation recordings
+
+These animations use the same fixed urban scenario, camera view, and wind
+realization.
+
+### Nominal controller
+
+![Nominal VTOL controller in the fixed urban scenario](docs/assets/mujoco-nominal.gif)
+
+Direct reference tracking without a gatekeeper safety filter.
+
+### Time-triggered gatekeeper
+
+![Time-triggered gatekeeper in the fixed urban scenario](docs/assets/mujoco-tt-gk.gif)
+
+TT-GK requests a switching-time search at every available gatekeeper sample.
+
+### Event-triggered gatekeeper
+
+![Event-triggered gatekeeper in the fixed urban scenario](docs/assets/mujoco-et-gk.gif)
+
+ET-GK skips searches during event-inactive intervals and while a background
+search is already running.
+
+## Other runnable examples
 
 ```bash
 uv run python -m examples.quadrotor_waypoints --plot
 uv run python -m examples.vtol_waypoints --plot
-```
-
-The quadrotor follows nearby position targets. The default VTOL run starts in
-hover at 30 m, transitions to wingborne forward flight at 21 m/s, then slows down
-and hovers at its destination. It runs for 64 simulated seconds:
-
-| Time (s) | Flight phase |
-| --- | --- |
-| 0–4 | Hover on lift motors |
-| 4–16 | Accelerate and transfer lift to the wing |
-| 16–28 | Cruise with pusher propulsion and control surfaces |
-| 28–48 | Decelerate and return to lift-rotor flight |
-| 48–64 | Settle into hover at `(588, 0, 30)` m |
-
-The VTOL run saves `runs/vtol_transition.csv` and, with `--plot`, a PNG showing
-position, speed, altitude, and actual lift/pusher motor states. The CSV includes
-the full 21-state vehicle state, eight controller commands, reference motion,
-and phase IDs `0` through `4` in the table's order. No display is needed.
-
-The original low-speed VTOL waypoint example remains available:
-
-```bash
 uv run python -m examples.vtol_waypoints --maneuver waypoints --plot
+uv run python -m examples.calibrate_vtol_wind_beta \
+  --trials 50 \
+  --seed 7 \
+  --safety-factor 1.2
 ```
 
-Use `--variant propwash` or `--variant coupled` to try the other aerodynamic
-models. `--duration` changes the simulation end time without rescaling the flight
-schedule; omit it to complete the full maneuver. Use `--help` for output options.
+These flight examples open a MuJoCo viewer and save trajectory data. The last  
+command here recalibrates the wind-deviation bound used by candidate validation.
 
-## Dynamics models
+## How the gatekeeper works
 
-Both vehicles use SI units, world coordinates with **z up**, a **forward-left-up
-(FLU)** body frame, and quaternions in **xyzw** order. Positions and linear
-velocities are in the world frame; angular velocities are in the body frame.
+- `ReferenceNMPC` generates a 10 s backup maneuver followed by a 10 s terminal
+hover reference.
+- `TTGatekeeper` selects the latest nominal-to-backup switching time whose full
+nonlinear rollout passes obstacle, actuator, and terminal-set validation.
+- ET-GK reuses the committed plan until its remaining switching time approaches
+the computation-time bound. `AsyncGatekeeper` searches in the background and
+revalidates completed candidates before committing them.
 
-### Quadrotor
+The nominal and backup trackers run at 100 Hz with five 500 Hz dynamics steps
+per control interval. Obstacles are inflated by the aircraft's 1.328 m enclosing
+radius and a 0.5 m safety margin; wind deviation tightens clearance over the
+prediction horizon.
 
-The default `Dynamics.first_principles` model uses Newton-Euler rigid-body
-equations with gravity, rotor thrust and reaction torque, drag, propeller
-gyroscopic effects, and motor dynamics. Its state contains position (3),
-quaternion (4), linear velocity (3), body angular velocity (3), and rotor speeds
-(4): 17 values in total. The physical input is four rotor speed commands in RPM.
+## Dynamics reference
 
-The Crazyflow parameter files retain the `cf21B_500`, `cf2x_L250`, `cf2x_P250`,
-and `cf2x_T350` configurations. The fitted `so_rpy`, `so_rpy_rotor`, and
-`so_rpy_rotor_drag` models are also available. Physical parameters are in
-[`crazyflow/drones/params.toml`](crazyflow/drones/params.toml), with model-specific
-parameters under [`crazyflow/dynamics/`](crazyflow/dynamics/).
+The Babyshark model uses SI units, a z-up world frame, a forward-left-up body
+frame, and xyzw quaternions. Its 21-state vector contains position, attitude,
+linear and angular velocity, four lift-rotor states, a pusher state, and three
+control-surface states. The eight commands are
+`[lift1, lift2, lift3, lift4, pusher, elevator, aileron, rudder]`.
 
-The waypoint example uses the existing Mellinger position/attitude controller.
-Its 13-value state command is
-`[x, y, z, vx, vy, vz, ax, ay, az, yaw, roll_rate, pitch_rate, yaw_rate]`.
-The current position controller uses position, velocity, and yaw.
-
-### VTOL
-
-The Babyshark model combines four lift rotors, a pusher propeller, and elevator,
-aileron, and rudder surfaces. The 21-value state is:
-
-| Indices | Quantity |
-| --- | --- |
-| `0:3` | World position |
-| `3:7` | Body-to-world quaternion, xyzw |
-| `7:10` | World linear velocity |
-| `10:13` | Body angular velocity |
-| `13:21` | Eight actuator states |
-
-The eight commands are `[lift1, lift2, lift3, lift4, pusher, elevator, aileron,
-rudder]`. Motor commands lie in `[0, 1]` and represent fractions of maximum
-squared propeller speed. Surface commands lie in `[-1, 1]` and represent fractions
-of physical travel. First-order actuator lags are included in the state.
-
-The [nominal VTOL controller](crazyflow/control/vtol.py) uses **cascaded geometric
-PD feedback with aerodynamic feedforward**. Position/velocity errors set desired
-acceleration and attitude; attitude/rate errors set desired moments. A forward-speed
-schedule blends hover and cruise attitudes, with lift motors, pusher, and control
-surfaces sharing the required forces and moments. Commands respect actuator
-bounds. There is no integral term or MPC optimization. The smooth flight schedule
-is in [`crazyflow/control/vtol_flight.py`](crazyflow/control/vtol_flight.py).
-
-[`crazyflow/dynamics/vtol/model.py`](crazyflow/dynamics/vtol/model.py) provides
-`make_model`, `initial_state`, `derivative`, and an RK4 `step`. The default
-`baseline` variant includes lift, drag, side force, aerodynamic moments, gravity,
-and propeller forces and moments. Optional `propwash` and `coupled` variants add
-assumed interaction effects. The model has a nominal mass of 12.14 kg and a
-2.5 m wingspan. Wind, mass, and other parameters can be changed through
-`make_model` and the returned model's `_replace` method.
-
-The aerodynamic coefficients reference B. P. Graesdal's
-[*Full Nonlinear System Identification for a Vertical-Takeoff-and-Landing
-Unmanned Aerial Vehicle*](https://ntnuopen.ntnu.no/ntnu-xmlui/handle/11250/2981320),
-NTNU, 2021. Motor lag, speed limits, low-speed regularization, and the optional
-interaction effects include modeling assumptions; these are documented in the
-model source. The supplied airframe mesh is a schematic visualization.
+The [VTOL controller](crazyflow/control/vtol.py) uses cascaded geometric PD
+feedback with aerodynamic feedforward. The full model and RK4 step are in
+[`crazyflow/dynamics/vtol/model.py`](crazyflow/dynamics/vtol/model.py). The
+repository also retains Crazyflow's 17-state quadrotor models and Mellinger
+controller for comparison examples.
 
 ## Write a controller
 
-`Sim` keeps the Crazyflow object and functional APIs. Arrays have leading
-dimensions `(n_worlds, n_drones, ...)`, including single-vehicle simulations.
-
-For a quadrotor controller that outputs rotor speeds:
-
-```python
-from crazyflow import Control, Dynamics, Sim
-import jax.numpy as jnp
-
-sim = Sim(
-    dynamics=Dynamics.first_principles,
-    control=Control.rotor_vel,
-    enable_mjx=False,
-)
-sim.reset()
-state = sim.data.states
-command_rpm = jnp.zeros((1, 1, 4))  # Replace with your controller output.
-sim.rotor_vel_control(command_rpm)
-sim.step(1)
-sim.close()
-```
-
-Use `Control.force_torque` with `sim.force_torque_control(...)` for collective
-thrust in N and body torques in N m. `Control.attitude` and `Control.state`
-provide the existing nominal control layers.
-
-For the VTOL, create `Sim(drone="babyshark", dynamics=Dynamics.vtol,
-control=Control.actuator, enable_mjx=False)`. Read its 21-value state using
-`crazyflow.dynamics.vtol.sim.state_vector(sim.data)`, compute an eight-value
-command, and call `sim.actuator_control(command)` with shape `(1, 1, 8)`.
-The VTOL example shows this loop with the nominal controller and a flight reference.
-For standalone differentiable rollouts, use `vtol.derivative` or `vtol.step`
-directly and batch them with `jax.vmap`.
-
-With `enable_mjx=False`, simulation uses the dynamics without allocating a
-MuJoCo scene. To use `sim.render(mode="human")`, construct the simulator with
-`enable_mjx=True` and run with a display. Headless image rendering requires a
-working OpenGL backend such as EGL or OSMesa. Ground/contact handling in `Sim`
-is separate from the standalone vehicle ODEs.
+Create a VTOL simulator with `Sim(drone="babyshark", dynamics=Dynamics.vtol, control=Control.actuator)`, read the 21-state vector with
+`crazyflow.dynamics.vtol.sim.state_vector`, and send an eight-value command with
+`sim.actuator_control`. Standalone differentiable rollouts use `vtol.derivative`
+or `vtol.step` and can be batched with `jax.vmap`.
 
 ## Repository layout
 
 ```text
-crazyflow/
-  dynamics/       Vehicle equations and parameters
-  drones/         Physical parameters, MuJoCo models, and meshes
-  control/        Nominal Mellinger and VTOL controllers and flight references
-  sim/            Batched simulation, integration, and rendering
-  envs/           Basic Gymnasium flight environments
-examples/         Quadrotor waypoint and VTOL hover/cruise/hover flights
-tests/            Dynamics and simulation checks
-```
-
-Run the checks with:
-
-```bash
-uv run pytest
-uv run ruff check .
-```
-
-The default test suite includes the full hover → cruise → hover cycle for all
-three VTOL variants, checking altitude, wing-supported cruise, bounded commands,
-and final stationary hover. To run only those flight checks:
-
-```bash
-uv run pytest tests/test_vtol_flight.py -q
+crazyflow/    Aircraft dynamics, controllers, simulation, and models
+gatekeeper/   Backup NMPC, safety validation, and GK implementations
+examples/     Main urban simulation, benchmark, and flight examples
+docs/         Static project website and recorded media
+tests/        Dynamics, controller, and gatekeeper regression tests
 ```
 
 ## Acknowledgments

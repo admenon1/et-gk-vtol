@@ -1,0 +1,355 @@
+<mujoco model="VTOL evening city">
+    <option integrator="RK4" density="1.225" viscosity="1.8e-5" timestep="0.001"/>
+    <compiler inertiafromgeom="false" autolimits="true"/>
+    <statistic center="20 0 12" extent="190"/>
+
+    <visual>
+        <headlight diffuse="0.55 0.57 0.62" ambient="0.28 0.31 0.38" specular="0.10 0.10 0.11"/>
+        <rgba haze="0.38 0.48 0.62 1" fog="0.38 0.48 0.62 1"/>
+        <map fogstart="140" fogend="280"/>
+        <global azimuth="15" elevation="-25" ellipsoidinertia="true"/>
+    </visual>
+
+    <asset>
+        <texture name="evening_sky" type="skybox" builtin="gradient"
+                 rgb1="0.20 0.38 0.66" rgb2="0.92 0.54 0.32"
+                 width="512" height="3072"/>
+
+        <material name="ground" rgba="0.16 0.18 0.20 1" roughness="1"/>
+        <material name="asphalt" rgba="0.11 0.12 0.14 1" roughness="0.96"/>
+        <material name="sidewalk" rgba="0.32 0.33 0.35 1" roughness="0.9"/>
+        <material name="curb" rgba="0.50 0.51 0.53 1" roughness="0.85"/>
+        <material name="lane_yellow" rgba="0.95 0.62 0.16 1" emission="0.12"/>
+        <material name="lane_white" rgba="0.76 0.78 0.80 1" emission="0.06"/>
+        <material name="building_slate" rgba="0.32 0.37 0.47 1" roughness="0.82"/>
+        <material name="building_blue" rgba="0.25 0.35 0.48 1" roughness="0.78"/>
+        <material name="building_warm" rgba="0.46 0.35 0.32 1" roughness="0.88"/>
+        <material name="background_building" rgba="0.20 0.26 0.38 1" roughness="0.92"/>
+        <material name="window_warm" rgba="1.00 0.64 0.20 1" emission="0.85"/>
+        <material name="window_cool" rgba="0.42 0.68 0.92 1" emission="0.45"/>
+        <material name="lamp_metal" rgba="0.08 0.09 0.11 1" roughness="0.7"/>
+        <material name="lamp_glow" rgba="1.00 0.70 0.28 1" emission="1.5"/>
+    </asset>
+
+    <default>
+        <default class="city_visual">
+            <geom contype="0" conaffinity="0" group="0"/>
+        </default>
+        <default class="building">
+            <geom type="box" material="building_slate" contype="0" conaffinity="0" group="0"/>
+        </default>
+        <default class="window">
+            <geom type="box" material="window_warm" contype="0" conaffinity="0" group="0"/>
+        </default>
+        <default class="streetlight">
+            <geom material="lamp_metal" contype="0" conaffinity="0" group="0"/>
+        </default>
+    </default>
+
+    <worldbody>
+        <light name="evening_key" directional="true" pos="-20 -15 35" dir="0.35 0.25 -1"
+               diffuse="0.95 0.76 0.55" ambient="0.18 0.17 0.16" specular="0.25 0.20 0.15"/>
+        <light name="evening_fill" directional="true" pos="45 20 25" dir="-0.45 -0.20 -1"
+               diffuse="0.40 0.52 0.72" ambient="0.12 0.15 0.22" specular="0.08 0.11 0.17"/>
+
+        <!-- Dark concrete replaces Crazyflow's checkerboard floor. -->
+        <geom name="floor" class="city_visual" type="plane" pos="0 0 -0.03"
+              size="65 35 0.05" material="ground"/>
+
+        <!-- The repeated grid covers approximately x=[-120, 160] and
+             y=[-127, 123]. The plane beneath it remains effectively infinite. -->
+        <replicate count="10" offset="0 25 0">
+            <geom class="city_visual" type="box" pos="20 -114.5 0.005"
+                  size="140 1.20 0.035" material="asphalt"/>
+        </replicate>
+        <replicate count="9" offset="33 0 0">
+            <geom class="city_visual" type="box" pos="-109 -2 0.005"
+                  size="1.20 125 0.035" material="asphalt"/>
+        </replicate>
+
+        <!-- Yellow dashed centerlines cover every horizontal and vertical grid street. -->
+        <replicate count="10" offset="0 25 0">
+            <replicate count="80" offset="3 0 0">
+                <geom class="city_visual" type="box" pos="-112 -114.5 0.045"
+                      size="0.8 0.05 0.012" material="lane_yellow"/>
+            </replicate>
+        </replicate>
+        <replicate count="9" offset="33 0 0">
+            <replicate count="70" offset="0 3 0">
+                <geom class="city_visual" type="box" pos="-109 -122 0.045"
+                      size="0.05 0.8 0.012" material="lane_yellow"/>
+            </replicate>
+        </replicate>
+
+        <!-- The center road is split around the Python-defined tall building
+             at x=29 instead of passing beneath it. -->
+        <geom class="city_visual" type="box" pos="7 -1.0 0.005" size="17 1.20 0.035" material="asphalt"/>
+        <geom class="city_visual" type="box" pos="44 -1.0 0.005" size="12 1.20 0.035" material="asphalt"/>
+
+        <!-- Dashed centerlines on the two center-road sections. -->
+        <geom class="city_visual" type="box" pos="-7.0 -1.0 0.045" size="0.70 0.05 0.012" material="lane_yellow"/>
+        <geom class="city_visual" type="box" pos="-4.0 -1.0 0.045" size="0.70 0.05 0.012" material="lane_yellow"/>
+        <geom class="city_visual" type="box" pos="-1.0 -1.0 0.045" size="0.70 0.05 0.012" material="lane_yellow"/>
+        <geom class="city_visual" type="box" pos="2.0 -1.0 0.045" size="0.70 0.05 0.012" material="lane_yellow"/>
+        <geom class="city_visual" type="box" pos="5.0 -1.0 0.045" size="0.70 0.05 0.012" material="lane_yellow"/>
+        <geom class="city_visual" type="box" pos="8.0 -1.0 0.045" size="0.70 0.05 0.012" material="lane_yellow"/>
+        <geom class="city_visual" type="box" pos="11.0 -1.0 0.045" size="0.70 0.05 0.012" material="lane_yellow"/>
+        <geom class="city_visual" type="box" pos="14.0 -1.0 0.045" size="0.70 0.05 0.012" material="lane_yellow"/>
+        <geom class="city_visual" type="box" pos="17.0 -1.0 0.045" size="0.70 0.05 0.012" material="lane_yellow"/>
+        <geom class="city_visual" type="box" pos="20.0 -1.0 0.045" size="0.70 0.05 0.012" material="lane_yellow"/>
+        <geom class="city_visual" type="box" pos="35.0 -1.0 0.045" size="0.70 0.05 0.012" material="lane_yellow"/>
+        <geom class="city_visual" type="box" pos="38.0 -1.0 0.045" size="0.70 0.05 0.012" material="lane_yellow"/>
+        <geom class="city_visual" type="box" pos="41.0 -1.0 0.045" size="0.70 0.05 0.012" material="lane_yellow"/>
+        <geom class="city_visual" type="box" pos="44.0 -1.0 0.045" size="0.70 0.05 0.012" material="lane_yellow"/>
+        <geom class="city_visual" type="box" pos="47.0 -1.0 0.045" size="0.70 0.05 0.012" material="lane_yellow"/>
+        <geom class="city_visual" type="box" pos="50.0 -1.0 0.045" size="0.70 0.05 0.012" material="lane_yellow"/>
+        <geom class="city_visual" type="box" pos="53.0 -1.0 0.045" size="0.70 0.05 0.012" material="lane_yellow"/>
+
+        <!-- Low-rise blocks are scenery only; the gatekeeper intentionally ignores them. -->
+        <geom class="building" pos="5 5.0 2.5" size="2.0 2.0 2.5" material="building_warm"/>
+        <geom class="building" pos="4.5 -11.0 3.0" size="2.5 1.8 3.0" material="building_blue"/>
+        <geom class="building" pos="10.5 6.5 3.0" size="1.8 2.0 3.0"/>
+        <geom class="building" pos="10.5 -11.0 2.5" size="2.0 1.8 2.5" material="building_warm"/>
+        <geom class="building" pos="36 6.5 3.0" size="2.5 2.0 3.0" material="building_blue"/>
+        <geom class="building" pos="36.5 -11.0 2.5" size="2.0 2.0 2.5"/>
+        <geom class="building" pos="41.5 5.5 2.5" size="2.0 1.8 2.5" material="building_warm"/>
+        <geom class="building" pos="41.5 -11.0 3.0" size="2.0 2.0 3.0" material="building_blue"/>
+
+        <!-- Lit windows facing the main avenue. -->
+        <geom class="window" pos="4.2 2.99 1.3" size="0.28 0.02 0.22"/>
+        <geom class="window" pos="5.0 2.99 1.3" size="0.28 0.02 0.22" material="window_cool"/>
+        <geom class="window" pos="5.8 2.99 1.3" size="0.28 0.02 0.22"/>
+        <geom class="window" pos="4.2 2.99 2.8" size="0.28 0.02 0.22" material="window_cool"/>
+        <geom class="window" pos="5.0 2.99 2.8" size="0.28 0.02 0.22"/>
+        <geom class="window" pos="5.8 2.99 2.8" size="0.28 0.02 0.22"/>
+        <geom class="window" pos="9.8 4.49 1.3" size="0.25 0.02 0.22"/>
+        <geom class="window" pos="10.5 4.49 1.3" size="0.25 0.02 0.22" material="window_cool"/>
+        <geom class="window" pos="11.2 4.49 1.3" size="0.25 0.02 0.22"/>
+        <geom class="window" pos="9.8 4.49 2.8" size="0.25 0.02 0.22" material="window_cool"/>
+        <geom class="window" pos="10.5 4.49 2.8" size="0.25 0.02 0.22"/>
+        <geom class="window" pos="11.2 4.49 2.8" size="0.25 0.02 0.22"/>
+        <geom class="window" pos="35.0 4.49 1.3" size="0.30 0.02 0.22"/>
+        <geom class="window" pos="36.0 4.49 1.3" size="0.30 0.02 0.22" material="window_cool"/>
+        <geom class="window" pos="37.0 4.49 1.3" size="0.30 0.02 0.22"/>
+        <geom class="window" pos="35.0 4.49 2.8" size="0.30 0.02 0.22" material="window_cool"/>
+        <geom class="window" pos="36.0 4.49 2.8" size="0.30 0.02 0.22"/>
+        <geom class="window" pos="37.0 4.49 2.8" size="0.30 0.02 0.22"/>
+        <geom class="window" pos="40.7 3.69 1.3" size="0.26 0.02 0.22"/>
+        <geom class="window" pos="41.5 3.69 1.3" size="0.26 0.02 0.22" material="window_cool"/>
+        <geom class="window" pos="42.3 3.69 1.3" size="0.26 0.02 0.22"/>
+        <geom class="window" pos="40.7 3.69 2.8" size="0.26 0.02 0.22" material="window_cool"/>
+        <geom class="window" pos="41.5 3.69 2.8" size="0.26 0.02 0.22"/>
+        <geom class="window" pos="42.3 3.69 2.8" size="0.26 0.02 0.22"/>
+
+        <!-- Irregular low-rise buildings immediately outside the flight course. -->
+        <geom class="building" pos="-4 15 1.8" size="2.6 2.8 1.8" material="building_warm"/>
+        <geom class="building" pos="3.5 16.5 3.4" size="3.2 2.4 3.4" material="building_blue"/>
+        <geom class="building" pos="12 15.5 2.2" size="2.4 3.5 2.2" material="building_slate"/>
+        <geom class="building" pos="16.5 17 3.7" size="3.8 2.5 3.7" material="building_warm"/>
+        <geom class="building" pos="31 16 1.7" size="2.7 3.3 1.7" material="building_blue"/>
+        <geom class="building" pos="41.5 17.5 2.9" size="4.0 2.2 2.9" material="building_slate"/>
+        <geom class="building" pos="49 14.5 3.5" size="2.5 2.5 3.5" material="building_warm"/>
+        <geom class="building" pos="0 -19 2.1" size="2.8 2.5 2.1" material="building_blue"/>
+        <geom class="building" pos="9 -20.5 3.6" size="3.7 2.8 3.6" material="building_slate"/>
+        <geom class="building" pos="17 -18.5 1.9" size="4.2 2.3 1.9" material="building_warm"/>
+        <geom class="building" pos="35 -21 3.2" size="2.7 3.4 3.2" material="building_blue"/>
+        <geom class="building" pos="47 -19.5 2.7" size="4.0 2.6 2.7" material="building_slate"/>
+
+        <!-- Each column and alternating row uses a distinct axis-aligned lot
+             configuration. Lots contain two, three, or four buildings. -->
+        <replicate count="5" offset="0 50 0">
+            <body name="west_even_a" pos="-92.5 -102 0">
+                <geom class="building" pos="-8 -5 1.8" size="4.0 3.5 1.8" material="building_warm"/>
+                <geom class="building" pos="4.5 -5.5 3.4" size="5.5 3.8 3.4" material="building_blue"/>
+                <geom class="building" pos="-1 4.5 2.6" size="6.8 3.2 2.6" material="building_slate"/>
+            </body>
+            <body name="west_even_b" pos="-59.5 -102 0">
+                <geom class="building" pos="-7 0 3.0" size="5.5 8.0 3.0" material="building_slate"/>
+                <geom class="building" pos="7 0 2.2" size="4.5 6.8 2.2" material="building_warm"/>
+            </body>
+            <body name="west_even_c" pos="-26.5 -102 0">
+                <geom class="building" pos="-8 -5 2.1" size="3.5 3.4 2.1" material="building_blue"/>
+                <geom class="building" pos="6 -5.5 3.6" size="4.2 3.0 3.6" material="building_slate"/>
+                <geom class="building" pos="-7 5 2.8" size="4.0 3.1 2.8" material="building_warm"/>
+                <geom class="building" pos="7 5 1.7" size="3.2 3.5 1.7" material="building_blue"/>
+            </body>
+        </replicate>
+        <replicate count="4" offset="0 50 0">
+            <body name="west_odd_a" pos="-92.5 -77 0">
+                <geom class="building" pos="-6.5 -4 3.1" size="5.0 4.5 3.1" material="building_slate"/>
+                <geom class="building" pos="7 -5 2.0" size="3.5 3.0 2.0" material="building_warm"/>
+                <geom class="building" pos="3 4.5 3.7" size="7.0 3.2 3.7" material="building_blue"/>
+            </body>
+            <body name="west_odd_b" pos="-59.5 -77 0">
+                <geom class="building" pos="-8 -5 2.5" size="3.8 3.3 2.5" material="building_warm"/>
+                <geom class="building" pos="5 -5 1.6" size="6.0 3.6 1.6" material="building_blue"/>
+                <geom class="building" pos="-6 5 3.8" size="4.5 3.0 3.8" material="building_slate"/>
+                <geom class="building" pos="7 5.5 2.3" size="3.7 3.2 2.3" material="building_warm"/>
+            </body>
+            <body name="west_odd_c" pos="-26.5 -77 0">
+                <geom class="building" pos="-6 -0.5 3.3" size="6.0 8.0 3.3" material="building_blue"/>
+                <geom class="building" pos="7.5 1 2.0" size="3.7 6.5 2.0" material="building_slate"/>
+            </body>
+        </replicate>
+
+        <replicate count="5" offset="0 50 0">
+            <body name="east_even_a" pos="72.5 -102 0">
+                <geom class="building" pos="-7.5 -5 2.2" size="5.8 3.2 2.2" material="building_blue"/>
+                <geom class="building" pos="7 -4.5 3.6" size="4.2 4.0 3.6" material="building_slate"/>
+                <geom class="building" pos="-2 5 2.8" size="6.0 3.4 2.8" material="building_warm"/>
+            </body>
+            <body name="east_even_b" pos="105.5 -102 0">
+                <geom class="building" pos="-8 -5 1.9" size="3.4 3.6 1.9" material="building_slate"/>
+                <geom class="building" pos="5 -5.5 3.2" size="6.0 3.2 3.2" material="building_warm"/>
+                <geom class="building" pos="-6 5 2.5" size="4.2 3.4 2.5" material="building_blue"/>
+                <geom class="building" pos="7 5 3.7" size="3.5 3.0 3.7" material="building_slate"/>
+            </body>
+            <body name="east_even_c" pos="138.5 -102 0">
+                <geom class="building" pos="-7 0 3.5" size="5.5 7.5 3.5" material="building_warm"/>
+                <geom class="building" pos="7 0 2.1" size="4.0 8.2 2.1" material="building_blue"/>
+            </body>
+        </replicate>
+        <replicate count="4" offset="0 50 0">
+            <body name="east_odd_a" pos="72.5 -77 0">
+                <geom class="building" pos="-5.5 -5.5 3.3" size="5.2 3.5 3.3" material="building_warm"/>
+                <geom class="building" pos="7.5 -4 1.6" size="3.8 4.2 1.6" material="building_blue"/>
+                <geom class="building" pos="1 5.5 2.4" size="7.2 3.0 2.4" material="building_slate"/>
+            </body>
+            <body name="east_odd_b" pos="105.5 -77 0">
+                <geom class="building" pos="-7 -5 2.7" size="4.0 3.5 2.7" material="building_blue"/>
+                <geom class="building" pos="6 -5 3.8" size="5.0 3.1 3.8" material="building_slate"/>
+                <geom class="building" pos="-7 5 1.8" size="3.5 3.4 1.8" material="building_warm"/>
+                <geom class="building" pos="6.5 5 2.9" size="4.6 3.6 2.9" material="building_blue"/>
+            </body>
+            <body name="east_odd_c" pos="138.5 -77 0">
+                <geom class="building" pos="-6.5 -0.5 2.0" size="6.0 8.0 2.0" material="building_slate"/>
+                <geom class="building" pos="7.5 1 3.6" size="3.5 6.8 3.6" material="building_warm"/>
+            </body>
+        </replicate>
+
+        <replicate count="2" offset="0 50 0">
+            <body name="north_even_a" pos="6.5 23 0">
+                <geom class="building" pos="-7 -5 3.5" size="4.7 3.4 3.5" material="building_slate"/>
+                <geom class="building" pos="6 -5 1.9" size="5.0 4.0 1.9" material="building_warm"/>
+                <geom class="building" pos="0 5 2.7" size="7.0 3.1 2.7" material="building_blue"/>
+            </body>
+            <body name="north_even_b" pos="39.5 23 0">
+                <geom class="building" pos="-8 -5 2.2" size="3.5 3.0 2.2" material="building_warm"/>
+                <geom class="building" pos="6 -5 3.4" size="4.8 3.6 3.4" material="building_blue"/>
+                <geom class="building" pos="-7 5 1.7" size="4.0 3.2 1.7" material="building_slate"/>
+                <geom class="building" pos="7 5 3.0" size="3.8 3.4 3.0" material="building_warm"/>
+            </body>
+        </replicate>
+        <replicate count="2" offset="0 50 0">
+            <body name="north_odd_a" pos="6.5 48 0">
+                <geom class="building" pos="-6.5 0 2.3" size="5.5 8.0 2.3" material="building_blue"/>
+                <geom class="building" pos="7 0 3.8" size="4.2 7.0 3.8" material="building_warm"/>
+            </body>
+            <body name="north_odd_b" pos="39.5 48 0">
+                <geom class="building" pos="-7 -5 3.2" size="4.5 3.6 3.2" material="building_slate"/>
+                <geom class="building" pos="6 -4 1.8" size="5.0 4.2 1.8" material="building_blue"/>
+                <geom class="building" pos="1 5.5 2.6" size="7.2 3.0 2.6" material="building_warm"/>
+            </body>
+        </replicate>
+
+        <replicate count="2" offset="0 50 0">
+            <body name="south_even_a" pos="6.5 -102 0">
+                <geom class="building" pos="-8 -5 2.0" size="3.6 3.5 2.0" material="building_warm"/>
+                <geom class="building" pos="6 -5 3.6" size="4.8 3.2 3.6" material="building_slate"/>
+                <geom class="building" pos="-7 5 2.9" size="4.0 3.3 2.9" material="building_blue"/>
+                <geom class="building" pos="7 5 1.7" size="3.5 3.0 1.7" material="building_warm"/>
+            </body>
+            <body name="south_even_b" pos="39.5 -102 0">
+                <geom class="building" pos="-6.5 0 3.5" size="5.8 7.8 3.5" material="building_blue"/>
+                <geom class="building" pos="7.5 0 2.1" size="3.8 6.5 2.1" material="building_slate"/>
+            </body>
+        </replicate>
+        <replicate count="2" offset="0 50 0">
+            <body name="south_odd_a" pos="6.5 -77 0">
+                <geom class="building" pos="-7.5 -4.5 3.2" size="4.2 4.0 3.2" material="building_blue"/>
+                <geom class="building" pos="6 -5.5 1.8" size="5.3 3.2 1.8" material="building_warm"/>
+                <geom class="building" pos="1.5 5 2.5" size="7.0 3.5 2.5" material="building_slate"/>
+            </body>
+            <body name="south_odd_b" pos="39.5 -77 0">
+                <geom class="building" pos="-8 -5 1.9" size="3.5 3.0 1.9" material="building_slate"/>
+                <geom class="building" pos="5 -5 3.7" size="6.0 3.5 3.7" material="building_blue"/>
+                <geom class="building" pos="-6 5 2.8" size="4.2 3.2 2.8" material="building_warm"/>
+                <geom class="building" pos="7 5 2.2" size="3.7 3.4 2.2" material="building_slate"/>
+            </body>
+        </replicate>
+
+        <!-- Occasional taller towers rise from distant low-rise districts. They
+             are all far from the current x=[0, 40], y≈0 flight trajectory. -->
+        <geom class="building" pos="-60.5 -47.5 12" size="2.8 2.2 12" material="building_blue"/>
+        <geom class="building" pos="-23.5 27.5 9" size="3.2 2.2 9" material="building_slate"/>
+        <geom class="building" pos="79.5 43.5 14" size="2.8 2.8 14" material="background_building"/>
+        <geom class="building" pos="100 -32.5 11" size="3.0 2.5 11" material="building_blue"/>
+        <geom class="building" pos="5.5 77.5 13" size="3.0 2.2 13" material="building_slate"/>
+        <geom class="building" pos="41 -72 10" size="3.2 2.4 10" material="building_warm"/>
+        <geom class="building" pos="-93.5 102.5 16" size="3.4 2.5 16" material="background_building"/>
+        <geom class="building" pos="139.5 -97 14" size="3.0 2.3 14" material="building_slate"/>
+
+        <!-- An irregular far skyline replaces the former two uniform tower rows. -->
+        <geom class="building" pos="-110 145 9" size="6 5 9" material="background_building"/>
+        <geom class="building" pos="-88 138 15" size="5 6 15" material="building_blue"/>
+        <geom class="building" pos="-61 151 11" size="4 5 11" material="building_slate"/>
+        <geom class="building" pos="-32 142 18" size="6 4 18" material="background_building"/>
+        <geom class="building" pos="-5 148 13" size="4.5 6 13" material="building_warm"/>
+        <geom class="building" pos="24 136 10" size="5.5 4 10" material="building_blue"/>
+        <geom class="building" pos="52 151 16" size="4 5 16" material="background_building"/>
+        <geom class="building" pos="85 139 12" size="6 5.5 12" material="building_slate"/>
+        <geom class="building" pos="113 147 19" size="4.5 4.5 19" material="building_blue"/>
+        <geom class="building" pos="145 141 14" size="6.5 5 14" material="background_building"/>
+        <geom class="building" pos="-102 -142 14" size="5 5 14" material="building_slate"/>
+        <geom class="building" pos="-73 -151 10" size="6 4 10" material="background_building"/>
+        <geom class="building" pos="-45 -138 17" size="4 6 17" material="building_blue"/>
+        <geom class="building" pos="-14 -149 12" size="5.5 4.5 12" material="building_warm"/>
+        <geom class="building" pos="17 -141 20" size="4.5 5 20" material="background_building"/>
+        <geom class="building" pos="49 -153 11" size="6 4 11" material="building_slate"/>
+        <geom class="building" pos="78 -139 15" size="4 5.5 15" material="building_blue"/>
+        <geom class="building" pos="110 -150 18" size="5 4 18" material="background_building"/>
+        <geom class="building" pos="142 -142 12" size="6 6 12" material="building_warm"/>
+
+        <!-- Streetlights: poles, arms, and emissive fixtures. -->
+        <body name="streetlight_0" pos="0 0.60 0.16">
+            <geom class="streetlight" type="cylinder" pos="0 0 2.5" size="0.07 2.5"/>
+            <geom class="streetlight" type="box" pos="0 -0.35 4.95" size="0.07 0.40 0.07"/>
+            <geom class="city_visual" type="sphere" pos="0 -0.72 4.88" size="0.15" material="lamp_glow"/>
+        </body>
+        <body name="streetlight_1" pos="8 0.60 0.16">
+            <geom class="streetlight" type="cylinder" pos="0 0 2.5" size="0.07 2.5"/>
+            <geom class="streetlight" type="box" pos="0 -0.35 4.95" size="0.07 0.40 0.07"/>
+            <geom class="city_visual" type="sphere" pos="0 -0.72 4.88" size="0.15" material="lamp_glow"/>
+        </body>
+        <body name="streetlight_2" pos="20 0.60 0.16">
+            <geom class="streetlight" type="cylinder" pos="0 0 2.5" size="0.07 2.5"/>
+            <geom class="streetlight" type="box" pos="0 -0.35 4.95" size="0.07 0.40 0.07"/>
+            <geom class="city_visual" type="sphere" pos="0 -0.72 4.88" size="0.15" material="lamp_glow"/>
+        </body>
+        <body name="streetlight_3" pos="40 0.60 0.16">
+            <geom class="streetlight" type="cylinder" pos="0 0 2.5" size="0.07 2.5"/>
+            <geom class="streetlight" type="box" pos="0 -0.35 4.95" size="0.07 0.40 0.07"/>
+            <geom class="city_visual" type="sphere" pos="0 -0.72 4.88" size="0.15" material="lamp_glow"/>
+        </body>
+        <body name="streetlight_4" pos="4 -2.60 0.16">
+            <geom class="streetlight" type="cylinder" pos="0 0 2.5" size="0.07 2.5"/>
+            <geom class="streetlight" type="box" pos="0 0.35 4.95" size="0.07 0.40 0.07"/>
+            <geom class="city_visual" type="sphere" pos="0 0.72 4.88" size="0.15" material="lamp_glow"/>
+        </body>
+        <body name="streetlight_5" pos="16 -2.60 0.16">
+            <geom class="streetlight" type="cylinder" pos="0 0 2.5" size="0.07 2.5"/>
+            <geom class="streetlight" type="box" pos="0 0.35 4.95" size="0.07 0.40 0.07"/>
+            <geom class="city_visual" type="sphere" pos="0 0.72 4.88" size="0.15" material="lamp_glow"/>
+        </body>
+        <body name="streetlight_6" pos="36 -2.60 0.16">
+            <geom class="streetlight" type="cylinder" pos="0 0 2.5" size="0.07 2.5"/>
+            <geom class="streetlight" type="box" pos="0 0.35 4.95" size="0.07 0.40 0.07"/>
+            <geom class="city_visual" type="sphere" pos="0 0.72 4.88" size="0.15" material="lamp_glow"/>
+        </body>
+        <body name="streetlight_7" pos="44 -2.60 0.16">
+            <geom class="streetlight" type="cylinder" pos="0 0 2.5" size="0.07 2.5"/>
+            <geom class="streetlight" type="box" pos="0 0.35 4.95" size="0.07 0.40 0.07"/>
+            <geom class="city_visual" type="sphere" pos="0 0.72 4.88" size="0.15" material="lamp_glow"/>
+        </body>
+    </worldbody>
+</mujoco>

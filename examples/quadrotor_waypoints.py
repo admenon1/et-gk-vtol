@@ -32,7 +32,7 @@ def main() -> None:
         state_freq=100,
         attitude_freq=500,
         device="cpu",
-        enable_mjx=False,
+        enable_mjx=True,
     )
     # Each target is held for one quarter of the requested duration, with zero desired velocity.
     waypoints = np.array([[0.0, 0.0, 1.0], [0.5, 0.0, 1.0], [0.5, 0.5, 1.25], [0.0, 0.5, 1.25]])
@@ -50,6 +50,7 @@ def main() -> None:
             position = np.asarray(sim.data.states.pos[0, 0])
             velocity = np.asarray(sim.data.states.vel[0, 0])
             samples.append(np.r_[(index + 1) / sim.control_freq, position, target, velocity])
+            sim.render(mode="human")
     finally:
         sim.close()
 
