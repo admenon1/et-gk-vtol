@@ -5,8 +5,6 @@ from __future__ import annotations
 import argparse
 import os
 
-import numpy as np
-
 
 WIND_LIMITS = (1.0, 1.0, 0.5)
 
