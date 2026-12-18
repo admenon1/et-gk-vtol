@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import os
 
-
 WIND_LIMITS = (1.0, 1.0, 0.5)
 
 def main() -> None:
